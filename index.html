@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Gastos e Ingresos</title>
+    <!-- Enlace a hoja de estilos CSS -->
+    <link rel="stylesheet" href="styles.css">
+    <!-- Enlace a Font Awesome para iconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <!-- Enlace a Google Sheets API -->
+    <script src="sheets-api.js"></script>
+</head>
+<body>
+    <!-- Contenedor principal de la aplicación -->
+    <div class="container">
+        <!-- Cabecera de la aplicación -->
+        <header class="header">
+            <h1><i class="fas fa-wallet"></i> Gestor de Gastos e Ingresos</h1>
+            <p>Controla tus finanzas personales de manera sencilla</p>
+            
+            <!-- Indicador de sincronización -->
+            <div class="sync-indicator">
+                <span id="syncStatus" class="sync-status">
+                    <i class="fas fa-database"></i> 
+                    <span id="syncText">Usando almacenamiento local</span>
+                </span>
+                <button id="syncConfigBtn" class="sync-config-btn" onclick="financeManager.showSyncConfig()">
+                    <i class="fas fa-cog"></i> Configurar
+                </button>
+            </div>
+        </header>
+
+        <!-- Navegación principal -->
+        <nav class="main-nav">
+            <div class="nav-buttons">
+                <button id="transactionsViewBtn" class="nav-btn active">
+                    <i class="fas fa-exchange-alt"></i> Transacciones
+                </button>
+                <button id="budgetViewBtn" class="nav-btn">
+                    <i class="fas fa-calculator"></i> Presupuesto Mensual
+                </button>
+            </div>
+        </nav>
+
+        <!-- Vista de Transacciones -->
+        <div id="transactionsView" class="view-container">
+            <!-- Sección de resumen financiero -->
+            <section class="summary-section">
+                <div class="summary-cards">
+                    <!-- Tarjeta de balance total -->
+                    <div class="summary-card balance">
+                        <h3><i class="fas fa-balance-scale"></i> Balance Total</h3>
+                        <p id="totalBalance" class="amount">$0.00</p>
+                    </div>
+                    <!-- Tarjeta de ingresos totales -->
+                    <div class="summary-card income">
+                        <h3><i class="fas fa-arrow-up"></i> Ingresos Totales</h3>
+                        <p id="totalIncome" class="amount">$0.00</p>
+                    </div>
+                    <!-- Tarjeta de gastos totales -->
+                    <div class="summary-card expense">
+                        <h3><i class="fas fa-arrow-down"></i> Gastos Totales</h3>
+                        <p id="totalExpenses" class="amount">$0.00</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sección principal con formulario y lista -->
+            <main class="main-content">
+            <!-- Formulario para agregar transacciones -->
+            <section class="form-section">
+                <h2><i class="fas fa-plus-circle"></i> Agregar Transacción</h2>
+                
+                <form id="transactionForm" class="transaction-form">
+                    <!-- Selector de tipo de transacción -->
+                    <div class="form-group">
+                        <label for="transactionType">Tipo de Transacción:</label>
+                        <select id="transactionType" required>
+                            <option value="">Selecciona un tipo</option>
+                            <option value="income">Ingreso</option>
+                            <option value="expense">Gasto</option>
+                        </select>
+                    </div>
+
+                    <!-- Campo de descripción -->
+                    <div class="form-group">
+                        <label for="description">Descripción:</label>
+                        <input type="text" id="description" placeholder="Ej: Sueldo mensual, Compra supermercado" required>
+                    </div>
+
+                    <!-- Campo de monto -->
+                    <div class="form-group">
+                        <label for="amount">Monto ($):</label>
+                        <input type="number" id="amount" step="0.01" min="0" placeholder="0.00" required>
+                    </div>
+
+                    <!-- Campo de etiquetas (tags) -->
+                    <div class="form-group">
+                        <label for="tags">Etiquetas (Tags):</label>
+                        <div class="tags-container">
+                            <input type="text" id="tags" placeholder="Ej: comida, transporte, trabajo">
+                            <button type="button" id="addTagBtn" class="btn-secondary">
+                                <i class="fas fa-tag"></i> Agregar Tag
+                            </button>
+                        </div>
+                        <!-- Contenedor para mostrar etiquetas agregadas -->
+                        <div id="tagsList" class="tags-list"></div>
+                    </div>
+
+                    <!-- Campo de fecha -->
+                    <div class="form-group">
+                        <label for="date">Fecha:</label>
+                        <input type="date" id="date" required>
+                    </div>
+
+                    <!-- Sección de carga de factura -->
+                    <div class="form-group">
+                        <label>Factura:</label>
+                        <div class="invoice-options">
+                            <!-- Opción para cargar archivo -->
+                            <div class="upload-option">
+                                <input type="file" id="invoiceFile" accept="image/*,.pdf" style="display: none;">
+                                <button type="button" id="uploadBtn" class="btn-secondary">
+                                    <i class="fas fa-upload"></i> Cargar Factura
+                                </button>
+                                <span id="fileName" class="file-name"></span>
+                            </div>
+                            <!-- Opción para escanear con cámara -->
+                            <div class="scan-option">
+                                <button type="button" id="scanBtn" class="btn-secondary">
+                                    <i class="fas fa-camera"></i> Escanear Factura
+                                </button>
+                            </div>
+                        </div>
+                        <!-- Vista previa de la imagen -->
+                        <div id="imagePreview" class="image-preview" style="display: none;">
+                            <img id="previewImg" src="" alt="Vista previa">
+                            <button type="button" id="removeImage" class="btn-remove">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Botones de acción -->
+                    <div class="form-actions">
+                        <button type="submit" class="btn-primary">
+                            <i class="fas fa-save"></i> Guardar Transacción
+                        </button>
+                        <button type="reset" class="btn-secondary">
+                            <i class="fas fa-undo"></i> Limpiar Formulario
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Sección de lista de transacciones -->
+            <section class="transactions-section">
+                <div class="section-header">
+                    <h2><i class="fas fa-list"></i> Historial de Transacciones</h2>
+                    <!-- Filtros para las transacciones -->
+                    <div class="filters">
+                        <select id="filterType">
+                            <option value="all">Todos</option>
+                            <option value="income">Ingresos</option>
+                            <option value="expense">Gastos</option>
+                        </select>
+                        <select id="filterTag">
+                            <option value="all">Todas las etiquetas</option>
+                        </select>
+                        <input type="text" id="searchInput" placeholder="Buscar transacción...">
+                    </div>
+                </div>
+                
+                <!-- Lista donde se mostrarán las transacciones -->
+                <div id="transactionsList" class="transactions-list">
+                    <p class="empty-message">No hay transacciones registradas</p>
+                </div>
+            </section>
+        </main>
+        </div>
+
+        <!-- Vista de Presupuesto Mensual -->
+        <div id="budgetView" class="view-container" style="display: none;">
+            <!-- Resumen del presupuesto -->
+            <section class="budget-summary-section">
+                <div class="budget-header">
+                    <h2><i class="fas fa-calculator"></i> Presupuesto Mensual</h2>
+                    <div class="month-selector">
+                        <select id="budgetMonth">
+                            <option value="">Seleccionar mes</option>
+                        </select>
+                        <button id="createBudgetBtn" class="btn-primary">
+                            <i class="fas fa-plus"></i> Crear Presupuesto
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="budget-overview">
+                    <div class="budget-card">
+                        <h3>Presupuesto Total</h3>
+                        <p id="budgetTotal" class="amount">$0.00</p>
+                    </div>
+                    <div class="budget-card">
+                        <h3>Gastos Planificados</h3>
+                        <p id="plannedExpenses" class="amount">$0.00</p>
+                    </div>
+                    <div class="budget-card">
+                        <h3>Disponible</h3>
+                        <p id="availableBudget" class="amount">$0.00</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sección de gestión de presupuesto -->
+            <div class="budget-management">
+                <!-- Formulario para crear presupuesto -->
+                <section class="budget-form-section">
+                    <h3><i class="fas fa-edit"></i> Configurar Presupuesto</h3>
+                    
+                    <form id="budgetForm" class="budget-form">
+                        <div class="form-group">
+                            <label for="budgetMonthInput">Mes y Año:</label>
+                            <input type="month" id="budgetMonthInput" required>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="budgetAmount">Presupuesto Total ($):</label>
+                            <input type="number" id="budgetAmount" step="0.01" min="0" placeholder="0.00" required>
+                        </div>
+                        
+                        <div class="form-actions">
+                            <button type="submit" class="btn-primary">
+                                <i class="fas fa-save"></i> Guardar Presupuesto
+                            </button>
+                            <button type="reset" class="btn-secondary">
+                                <i class="fas fa-undo"></i> Limpiar
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Lista de tareas/presupuestos recurrentes -->
+                <section class="recurring-expenses-section">
+                    <div class="section-header">
+                        <h3><i class="fas fa-repeat"></i> Gastos Recurrentes Mensuales</h3>
+                        <button id="addRecurringBtn" class="btn-primary">
+                            <i class="fas fa-plus"></i> Agregar Gasto Recurrente
+                        </button>
+                    </div>
+                    
+                    <!-- Formulario para agregar gastos recurrentes -->
+                    <div id="recurringForm" class="recurring-form" style="display: none;">
+                        <form id="addRecurringForm">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="recurringDescription">Descripción:</label>
+                                    <input type="text" id="recurringDescription" placeholder="Ej: Mensualidad Universidad" required>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="recurringAmount">Monto ($):</label>
+                                    <input type="number" id="recurringAmount" step="0.01" min="0" placeholder="0.00" required>
+                                </div>
+                            </div>
+                            
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="recurringTags">Etiquetas:</label>
+                                    <input type="text" id="recurringTags" placeholder="Ej: educacion, mensualidad">
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="recurringDay">Día del mes:</label>
+                                    <select id="recurringDay" required>
+                                        <option value="">Seleccionar día</option>
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div class="form-actions">
+                                <button type="submit" class="btn-primary">
+                                    <i class="fas fa-save"></i> Agregar
+                                </button>
+                                <button type="button" id="cancelRecurringBtn" class="btn-secondary">
+                                    <i class="fas fa-times"></i> Cancelar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    
+                    <!-- Lista de gastos recurrentes -->
+                    <div id="recurringList" class="recurring-list">
+                        <p class="empty-message">No hay gastos recurrentes configurados</p>
+                    </div>
+                </section>
+
+                <!-- Tareas del mes actual -->
+                <section class="monthly-tasks-section">
+                    <div class="section-header">
+                        <h3><i class="fas fa-tasks"></i> Tareas del Mes</h3>
+                        <div class="task-filters">
+                            <select id="taskStatusFilter">
+                                <option value="all">Todas</option>
+                                <option value="pending">Pendientes</option>
+                                <option value="completed">Completadas</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <!-- Formulario para registro de gastos reales -->
+                    <div class="actual-expense-form-section">
+                        <h4><i class="fas fa-receipt"></i> Registrar Gasto Real</h4>
+                        <form id="actualExpenseForm" class="actual-expense-form">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="actualTaskDescription">Descripción del Gasto:</label>
+                                    <input type="text" id="actualTaskDescription" placeholder="Ej: Mensualidad universidad, Compra de supermercado, etc." required>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="actualExpenseDate">Fecha de Comprobación:</label>
+                                    <input type="date" id="actualExpenseDate" required>
+                                </div>
+                            </div>
+                            
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="actualExpenseAmount">Monto Real Gastado ($):</label>
+                                    <input type="number" id="actualExpenseAmount" step="0.01" min="0" placeholder="0.00" required>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="actualExpenseNotes">Notas (Opcional):</label>
+                                    <input type="text" id="actualExpenseNotes" placeholder="Ej: Pagado con tarjeta, en efectivo, etc.">
+                                </div>
+                            </div>
+                            
+                            <div class="form-actions">
+                                <button type="submit" class="btn-primary">
+                                    <i class="fas fa-save"></i> Registrar Gasto Real
+                                </button>
+                                <button type="reset" class="btn-secondary">
+                                    <i class="fas fa-undo"></i> Limpiar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    
+                    <!-- Lista de tareas -->
+                    <div id="tasksList" class="tasks-list">
+                        <p class="empty-message">No hay tareas para este mes</p>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <!-- Modal para configuración de sincronización -->
+        <div id="syncConfigModal" class="modal" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3><i class="fas fa-cloud"></i> Configuración de Sincronización</h3>
+                    <button id="closeSyncModal" class="btn-close">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="sync-config-section">
+                        <h4><i class="fas fa-key"></i> Credenciales de Google Sheets</h4>
+                        <p>Configura tu hoja de cálculo para sincronización automática</p>
+                        
+                        <div class="form-group">
+                            <label for="apiKeyInput">API Key de Google Cloud:</label>
+                            <input type="password" id="apiKeyInput" placeholder="Tu API Key">
+                            <small><a href="#" onclick="financeManager.showSetupInstructions()">¿Cómo obtener una API Key?</a></small>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="spreadsheetIdInput">ID de la Hoja de Cálculo:</label>
+                            <input type="text" id="spreadsheetIdInput" placeholder="ID del spreadsheet">
+                            <small>El ID está en la URL: docs.google.com/spreadsheets/d/[ID]/edit</small>
+                        </div>
+                        
+                        <div class="form-actions">
+                            <button id="testConnectionBtn" class="btn-secondary">
+                                <i class="fas fa-plug"></i> Probar Conexión
+                            </button>
+                            <button id="saveConfigBtn" class="btn-primary">
+                                <i class="fas fa-save"></i> Guardar Configuración
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="sync-status-section">
+                        <h4><i class="fas fa-info-circle"></i> Estado Actual</h4>
+                        <div id="currentSyncStatus" class="sync-status-info">
+                            <p><strong>Estado:</strong> <span id="connectionStatus">No configurado</span></p>
+                            <p><strong>Última sincronización:</strong> <span id="lastSyncTime">Nunca</span></p>
+                            <p><strong>Modo actual:</strong> <span id="currentMode">Almacenamiento local</span></p>
+                        </div>
+                        
+                        <div class="sync-actions">
+                            <button id="syncNowBtn" class="btn-primary" disabled>
+                                <i class="fas fa-sync"></i> Sincronizar Ahora
+                            </button>
+                            <button id="exportSheetsBtn" class="btn-secondary" disabled>
+                                <i class="fas fa-download"></i> Exportar a Sheets
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal para escanear con cámara -->
+        <div id="scanModal" class="modal" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3><i class="fas fa-camera"></i> Escanear Factura</h3>
+                    <button id="closeModal" class="btn-close">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <!-- Video para mostrar la cámara -->
+                    <video id="cameraVideo" autoplay></video>
+                    <!-- Canvas para capturar la imagen -->
+                    <canvas id="captureCanvas" style="display: none;"></canvas>
+                </div>
+                <div class="modal-footer">
+                    <button id="captureBtn" class="btn-primary">
+                        <i class="fas fa-camera"></i> Capturar
+                    </button>
+                    <button id="cancelScan" class="btn-secondary">
+                        <i class="fas fa-ban"></i> Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Enlace al archivo JavaScript -->
+    <script src="script.js"></script>
+</body>
+</html>
